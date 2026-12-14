@@ -1,10 +1,11 @@
 ﻿import { io } from "socket.io-client";
+import { API } from "./config";
 
-export const socket = io("https://real-time-chat-vt6f.onrender.com", {
+export const socket = io(API, {
   autoConnect: false,
 });
 
-// Login ke baad ye function call karke token set karo, phir connect karo
+
 export function connectSocket(token) {
   socket.auth = { token };
   socket.connect();

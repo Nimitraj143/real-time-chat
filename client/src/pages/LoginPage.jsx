@@ -1,108 +1,75 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { API } from "../config";
+import "./LoginPage.css";
 
-const API = "https://real-time-chat-vt6f.onrender.com";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const styles = {
-  page: {
-    minHeight: "100dvh",
-    background: "#e8eaf0",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontFamily: "inherit",
-  },
-  card: {
-    background: "#e8eaf0",
-    borderRadius: 24,
-    padding: "44px 38px",
-    width: 340,
-    position: "relative",
-    overflow: "hidden",
-    boxShadow: "10px 10px 22px #d0d2dc, -10px -10px 22px #ffffff",
-  },
-  orb1: {
-    position: "absolute", borderRadius: "50%",
-    width: 200, height: 200, top: -60, left: -60,
-    background: "#7c83d0", filter: "blur(48px)",
-    opacity: 0.28, pointerEvents: "none",
-  },
-  orb2: {
-    position: "absolute", borderRadius: "50%",
-    width: 160, height: 160, bottom: -50, right: -40,
-    background: "#a78bda", filter: "blur(48px)",
-    opacity: 0.28, pointerEvents: "none",
-  },
-  title: {
-    color: "#3a3f5c", fontSize: 22, fontWeight: 500,
-    textAlign: "center", margin: "0 0 4px",
-    position: "relative", zIndex: 1,
-  },
-  sub: {
-    color: "#8b90aa", fontSize: 13,
-    textAlign: "center", margin: "0 0 28px",
-    position: "relative", zIndex: 1,
-  },
-  label: {
-    fontSize: 11, color: "#7a7f9a", marginBottom: 7,
-    letterSpacing: "0.8px", textTransform: "uppercase",
-    display: "block", position: "relative", zIndex: 1,
-  },
-  input: {
-    background: "#e8eaf0", border: "none", outline: "none",
-    width: "100%", boxSizing: "border-box",
-    padding: "13px 16px", borderRadius: 12,
-    fontSize: 14, color: "#3a3f5c", marginBottom: 20,
-    position: "relative", zIndex: 1, display: "block",
-    boxShadow: "inset 5px 5px 10px #d0d2dc, inset -5px -5px 10px #ffffff",
-    fontFamily: "inherit",
-  },
-  button: {
-    width: "100%", padding: 14, border: "none",
-    borderRadius: 12, fontSize: 15, fontWeight: 500,
-    cursor: "pointer", marginTop: 4,
-    position: "relative", zIndex: 1,
-    background: "linear-gradient(135deg, #7c83d0 0%, #a78bda 100%)",
-    color: "#fff", letterSpacing: "0.3px",
-    boxShadow: "4px 4px 12px rgba(124,131,208,.4), -2px -2px 6px rgba(255,255,255,.5)",
-    transition: "opacity .15s, transform .1s",
-    fontFamily: "inherit",
-  },
-  error: {
-    color: "#e07a8a", fontSize: 13,
-    marginBottom: 10, textAlign: "center",
-    position: "relative", zIndex: 1,
-  },
-  info: {
-    color: "#3fa77a", fontSize: 13,
-    marginBottom: 10, textAlign: "center",
-    position: "relative", zIndex: 1,
-  },
-  link: {
-    textAlign: "center", marginTop: 16, cursor: "pointer",
-    color: "#7c83d0", fontSize: 13,
-    position: "relative", zIndex: 1,
-  },
-};
-
-const focusShadow = "inset 6px 6px 12px #ccceda, inset -4px -4px 8px #fff, 0 0 0 1.5px #7c83d0";
-const blurShadow  = "inset 5px 5px 10px #d0d2dc, inset -5px -5px 10px #ffffff";
 
 function Field({ label, ...props }) {
   return (
-    <>
-      <label style={styles.label}>{label}</label>
-      <input
-        {...props}
-        required
-        style={styles.input}
-        onFocus={e => (e.target.style.boxShadow = focusShadow)}
-        onBlur={e => (e.target.style.boxShadow = blurShadow)}
-      />
-    </>
+    <label className="lg-field">
+      <span>{label}</span>
+      <input {...props} required />
+    </label>
   );
+}
+
+// Moving waves that bend towards the mouse
+function Waves() {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas.getContext("2d");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mouse = { x: -999, y: -999 };
+    let t = 0;
+    let frame;
+
+    const draw = () => {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.clearRect(0, 0, w, h);
+      for (let n = 0; n * 36 < h + 36; n++) {
+        let px = 0;
+        let py = n * 36;
+        for (let x = 0; x <= w + 20; x += 20) {
+          const near = Math.max(0, 1 - Math.hypot(x - mouse.x, n * 36 - mouse.y) / 130);
+          const y = n * 36 + Math.sin(x * 0.012 + t * 0.02 + n * 0.5) * 14 - near * 30;
+          if (x) {
+            ctx.strokeStyle = `rgba(139, 109, 255, ${0.18 + near * 0.6})`;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+          }
+          px = x;
+          py = y;
+        }
+      }
+    };
+
+    const loop = () => {
+      if (!still) t++;
+      draw();
+      frame = requestAnimationFrame(loop);
+    };
+    const move = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+
+    window.addEventListener("pointermove", move);
+    loop();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+    };
+  }, []);
+
+  return <canvas ref={ref} className="lg-bg" aria-hidden="true" />;
 }
 
 const TITLES = {
@@ -173,67 +140,66 @@ export default function LoginPage() {
   const btnText = { login: "Login", register: "Register", forgot: "Send OTP", reset: "Reset Password" }[mode];
 
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <div style={styles.orb1} />
-        <div style={styles.orb2} />
+    <div className="lg-page">
+      <Waves />
 
-        <h2 style={styles.title}>{title}</h2>
-        <p style={styles.sub}>{sub}</p>
+      <div className="lg-wrap">
+        <div className="lg-hero">
+          <h1>Chat that feels instant.</h1>
+          <p>Messages, images, voice notes and an AI assistant.</p>
+        </div>
 
-        <form onSubmit={submit}>
-          {(mode === "login" || mode === "register") && (
-            <Field label="Username" placeholder="your username" value={username}
-              onChange={e => setUsername(e.target.value)} />
-          )}
+        <div className="lg-card">
+          <h2>{title}</h2>
+          <p className="lg-sub">{sub}</p>
 
-          {(mode === "register" || mode === "forgot" || mode === "reset") && (
-            <Field label="Email" type="email" placeholder="you@gmail.com" value={email}
-              onChange={e => setEmail(e.target.value)} readOnly={mode === "reset"} />
-          )}
+          <form onSubmit={submit}>
+            {(mode === "login" || mode === "register") && (
+              <Field label="Username" placeholder="your username" autoComplete="username" value={username}
+                onChange={e => setUsername(e.target.value)} />
+            )}
 
-          {(mode === "login" || mode === "register") && (
-            <Field label="Password" type="password" placeholder="••••••••" value={password}
-              onChange={e => setPassword(e.target.value)} />
-          )}
+            {(mode === "register" || mode === "forgot" || mode === "reset") && (
+              <Field label="Email" type="email" placeholder="you@gmail.com" autoComplete="email" value={email}
+                onChange={e => setEmail(e.target.value)} readOnly={mode === "reset"} />
+            )}
 
-          {mode === "reset" && (
-            <>
-              <Field label="OTP" inputMode="numeric" maxLength={6} placeholder="6-digit OTP" value={otp}
-                onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} />
-              <Field label="New Password" type="password" placeholder="min 8 characters" value={newPassword}
-                onChange={e => setNewPassword(e.target.value)} />
-            </>
-          )}
+            {(mode === "login" || mode === "register") && (
+              <Field label="Password" type="password" placeholder="••••••••" value={password}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                onChange={e => setPassword(e.target.value)} />
+            )}
 
-          {error && <p style={styles.error}>{error}</p>}
-          {info  && <p style={styles.info}>{info}</p>}
+            {mode === "reset" && (
+              <>
+                <Field label="OTP" inputMode="numeric" maxLength={6} placeholder="6-digit OTP" value={otp}
+                  onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} />
+                <Field label="New Password" type="password" placeholder="min 8 characters" value={newPassword}
+                  autoComplete="new-password" onChange={e => setNewPassword(e.target.value)} />
+              </>
+            )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            style={{ ...styles.button, opacity: loading ? 0.7 : 1 }}
-            onMouseEnter={e => { e.target.style.transform = "translateY(-1px)"; }}
-            onMouseLeave={e => { e.target.style.transform = "translateY(0)"; }}
-          >
-            {loading ? "Please wait…" : btnText}
-          </button>
-        </form>
+            {error && <p className="lg-error" role="alert">{error}</p>}
+            {info  && <p className="lg-info" role="status">{info}</p>}
 
-        {mode === "login" && (
-          <p onClick={() => switchMode("forgot")} style={styles.link}>Forgot password?</p>
-        )}
+            <button type="submit" className="lg-submit" disabled={loading}>
+              {loading ? "Please wait…" : btnText}
+            </button>
+          </form>
 
-        {(mode === "login" || mode === "register") ? (
-          <p onClick={() => switchMode(mode === "login" ? "register" : "login")}
-             style={{ ...styles.link, marginTop: 10 }}>
-            {mode === "register" ? "Already have an account? Login" : "Don't have an account? Register"}
-          </p>
-        ) : (
-          <p onClick={() => switchMode("login")} style={{ ...styles.link, marginTop: 10 }}>
-            Back to login
-          </p>
-        )}
+          <div className="lg-links">
+            {mode === "login" && (
+              <button type="button" onClick={() => switchMode("forgot")}>Forgot password?</button>
+            )}
+            {(mode === "login" || mode === "register") ? (
+              <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
+                {mode === "register" ? "Already have an account? Login" : "Create account"}
+              </button>
+            ) : (
+              <button type="button" onClick={() => switchMode("login")}>Back to login</button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
