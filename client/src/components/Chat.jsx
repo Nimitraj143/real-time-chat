@@ -2,6 +2,7 @@
 import axios from "axios";
 import { ExplainCard } from "./AIAssistant";
 import { socket } from "../socket";
+import { API } from "../config";
 import {
   Phone, Video, EllipsisVertical, ArrowLeft, ArrowDown,
   Paperclip, Send, FileText, Smile, X, Check, CheckCheck,
@@ -10,7 +11,6 @@ import {
 
 const TYPING_TIMEOUT = 2000;
 const PAGE_SIZE = 30;
-const API = "https://real-time-chat-vt6f.onrender.com";
 const EMOJIS = [
   "😀","😂","🥹","😍","😘","😎","🤔","😅",
   "😭","😡","🥳","🤝","👍","👎","👏","🙏",
@@ -149,6 +149,9 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
   const [replyTarget, setReplyTarget] = useState(null);
   const [highlightId, setHighlightId] = useState(null);
   const [explainId, setExplainId] = useState(null);
+  const [slinging, setSlinging]   = useState(false);   // sling send animation
+  const [holdId, setHoldId]       = useState(null);    // hold-to-delete progress
+  const holdTimerRef = useRef(null);
 
   // 👈 NEW — pagination / pin / block state
   const [hasMore, setHasMore]           = useState(false);
@@ -311,6 +314,7 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
 
   // cleanup on unmount
   useEffect(() => () => stopRecording(true), []);
+  useEffect(() => () => clearTimeout(holdTimerRef.current), []);
 
   // 👈 NEW — upar scroll karne par purane messages
   const loadOlder = async () => {
@@ -422,8 +426,10 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
 
   const sendMessage = () => {
     if (uploading) return;
-    if (pendingFile) { sendFile(); return; }
+    if (pendingFile) { setSlinging(true); setTimeout(() => setSlinging(false), 520); sendFile(); return; }
     if (!text.trim()) return;
+    setSlinging(true);
+    setTimeout(() => setSlinging(false), 520);
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
     if (isTypingRef.current) {
       isTypingRef.current = false;
@@ -566,6 +572,27 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
     }
   };
 
+  // hold your own message for 1s to delete it for everyone
+  const cancelHold = () => {
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    setHoldId(null);
+  };
+  const startHold = (id) => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    setHoldId(id);
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
+      setHoldId(null);
+      deleteMessage(id, true);
+    }, 1000);
+  };
+  const holdHandlers = (id) => ({
+    onPointerDown: (e) => { if (e.pointerType === "mouse" && e.button !== 0) return; startHold(id); },
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+  });
+
   const renderMessageContent = (m) => {
     if (m.deletedForEveryone) return "This message was deleted";
     if (m.type === "image" && m.fileUrl)
@@ -655,8 +682,9 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
                   ) : (
                     <div className={`msg-row ${tapId === m._id ? "show" : ""} ${openMenuId === m._id ? "menu-open" : ""}`}>
                       <div
-                        className={`bubble ${mine ? "mine" : "recv"} ${isMedia ? "media" : ""} ${m.type === "voice" ? "voice-bubble" : ""} ${m.deletedForEveryone ? "deleted" : ""}`}
+                        className={`bubble ${mine ? "mine" : "recv"} ${isMedia ? "media" : ""} ${m.type === "voice" ? "voice-bubble" : ""} ${m.deletedForEveryone ? "deleted" : ""} ${holdId === m._id ? "holding" : ""}`}
                         onClick={() => setTapId(tapId === m._id ? null : m._id)}
+                        {...(canDeleteForEveryone && m.type !== "voice" ? holdHandlers(m._id) : {})}
                       >
                         {m.replyTo?.messageId && !m.deletedForEveryone && (
                           <div className="reply-preview" onClick={(e) => { e.stopPropagation(); jumpToMessage(m.replyTo.messageId); }}>
@@ -807,8 +835,8 @@ export default function Chat({ conv, username, token, onlineUsers, isMobile, onB
               placeholder={pendingFile ? "Press send to share the file" : "Type a message..."}
               disabled={uploading}
             />
-            {text.trim() || pendingFile ? (
-              <button className="send-btn" onClick={sendMessage} disabled={uploading} title="Send"><Send size={17} /></button>
+            {text.trim() || pendingFile || slinging ? (
+              <button className={`send-btn ${slinging ? "sling" : ""}`} onClick={sendMessage} disabled={uploading} title="Send"><Send size={17} /></button>
             ) : (
               <button className="icon-btn round mic-btn" title="Record voice note" disabled={uploading} onClick={startRecording}>
                 <Mic size={17} />

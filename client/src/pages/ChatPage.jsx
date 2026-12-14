@@ -6,9 +6,9 @@ import { socket, connectSocket } from "../socket";
 import Sidebar from "../components/Sidebar";
 import Chat from "../components/Chat";
 import AIChat from "../components/AIChat";
+import { API } from "../config";
 
-// NOTE: test ke liye localhost; deploy se pehle wapas "https://real-time-chat-vt6f.onrender.com" kar dena
-const API = "https://real-time-chat-vt6f.onrender.com";
+
 
 function playNotificationSound() {
   try {
@@ -32,7 +32,7 @@ function playNotificationSound() {
 function getInitialTheme() {
   const saved = localStorage.getItem("theme");
   if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "dark";
 }
 
 export default function ChatPage() {

@@ -1,12 +1,13 @@
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap");
 
 /* ══════════════════════════════════════════════════════════
-   Neutral surfaces + ek purple accent.
-   Purple badalna ho to sirf --a1 / --a2 badlo.
+   Neutral surfaces + ek blue accent.
+   Blue badalna ho to sirf --a1 / --a2 badlo
+   (light theme ke liye :root mein, dark ke liye dark block mein).
    ══════════════════════════════════════════════════════════ */
 :root {
-  --a1: #6c5ce7;   /* purple: sent bubble, buttons, badge */
-  --a2: #5a4bd4;   /* hover */
+  --a1: #3b76ea;   /* blue: sent bubble, buttons, badge */
+  --a2: #2f66d6;   /* hover */
 
   --font: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -14,8 +15,8 @@
 
 /* ── LIGHT ── */
 :root {
-  --accent:      #5b4bd8;                                      /* purple text / icon hover */
-  --accent-soft: color-mix(in srgb, var(--a1) 12%, transparent); /* halka purple tint */
+  --accent:      #2f66d6;                                      /* blue text / icon hover */
+  --accent-soft: color-mix(in srgb, var(--a1) 12%, transparent); /* halka blue tint */
 
   --bg-page:   #e9ebf0;
   --bg-panel:  #ffffff;   /* sidebar / header / composer */
@@ -39,24 +40,27 @@
   color-scheme: light;
 }
 
-/* ── DARK (neutral charcoal, purple sirf accent) ── */
+/* ── DARK (soft dark) ── */
 :root[data-theme="dark"] {
-  --accent:      #a99fff;
-  --accent-soft: color-mix(in srgb, var(--a1) 22%, transparent);
+  --a1: #4f8cff;
+  --a2: #3f78e6;
 
-  --bg-page:   #0b0c10;
-  --bg-panel:  #16171c;
-  --bg-chat:   #0f1014;
-  --bg-recv:   #22242b;
-  --bg-input:  #22242b;
-  --bg-active: #23252c;
-  --bg-hover:  #1d1f25;
-  --border:    #272930;
-  --surface:   #1f2127;
+  --accent:      #7faaff;
+  --accent-soft: color-mix(in srgb, var(--a1) 20%, transparent);
 
-  --text:       #eceef2;
-  --text-soft:  #9aa0ae;
-  --text-muted: #6c7180;
+  --bg-page:   #121317;
+  --bg-panel:  #1f2126;
+  --bg-chat:   #17181c;
+  --bg-recv:   #26282f;
+  --bg-input:  #26282f;
+  --bg-active: #2c2f37;
+  --bg-hover:  #282b32;
+  --border:    #2c2e35;
+  --surface:   #2a2c34;
+
+  --text:       #ececef;
+  --text-soft:  #9a9ca6;
+  --text-muted: #6f727d;
   --green:      #34d399;
   --danger:     #ff6b7a;
 
@@ -138,7 +142,7 @@ button, input { font-family: inherit; }
 }
 
 /* ══════════════ Shared ══════════════ */
-/* Avatars: halka purple tint + purple letter (JSX ke multi-color ko override) */
+/* Avatars: halka blue tint + blue letter (JSX ke multi-color ko override) */
 .avatar {
   background: var(--accent-soft) !important;
   color: var(--accent);
@@ -177,8 +181,26 @@ button, input { font-family: inherit; }
 .sb-status  { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 3px; }
 .sb-status.on { color: var(--green); }
 .sb-divider { height: 1px; background: var(--border); margin: 16px 20px 0; }
-.sb-actions { display: flex; gap: 8px; padding: 16px 20px 6px; }
+.sb-actions { display: flex; gap: 6px; padding: 16px 16px 6px; }
+.sb-actions .icon-btn { width: 36px; height: 36px; }
 .sb-actions .spacer { flex: 1; }
+
+/* Squish theme switch */
+.theme-switch {
+  width: 46px; height: 26px; border-radius: 13px; padding: 0;
+  border: 1px solid var(--border); background: var(--bg-input);
+  position: relative; cursor: pointer; flex-shrink: 0;
+}
+.theme-knob {
+  position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--a1); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), width .15s;
+}
+.theme-switch.dark .theme-knob { transform: translateX(20px); }
+.theme-switch:active .theme-knob { width: 26px; }
+.theme-switch.dark:active .theme-knob { transform: translateX(14px); }
+.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .sb-section {
   padding: 16px 20px 8px;
@@ -312,6 +334,7 @@ button, input { font-family: inherit; }
   background: var(--a1);
   color: #fff;
   border-radius: 16px 16px 5px 16px;
+  -webkit-touch-callout: none;
 }
 /* Image bubble: koi background / border nahi, sirf image */
 .bubble.mine.media,
@@ -324,6 +347,15 @@ button, input { font-family: inherit; }
 .bubble.deleted { font-style: italic; opacity: .7; }
 .bubble a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
 .bubble a span { text-decoration: underline; }
+
+/* Hold to delete: red bar fills in 1 second */
+.bubble.holding { position: relative; user-select: none; }
+.bubble.holding::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px;
+  border-radius: 2px; background: var(--danger);
+  transform-origin: left; animation: holdFill 1s linear forwards;
+}
+@keyframes holdFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* Time + menu: hidden by default, shown on hover (desktop) or tap (touch) */
 .msg-meta {
@@ -430,6 +462,15 @@ button, input { font-family: inherit; }
 .send-btn:hover    { background: var(--a2); }
 .send-btn:active   { background: var(--a2); }
 .send-btn:disabled { opacity: .5; cursor: default; }
+
+/* Sling send */
+.send-btn.sling { animation: slingSend .5s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes slingSend {
+  0%   { transform: translateX(0) scale(1); }
+  30%  { transform: translateX(-8px) scale(.9); }
+  60%  { transform: translateX(12px) rotate(-12deg); }
+  100% { transform: translateX(0) scale(1); }
+}
 
 /* Attachment preview */
 .attach-preview {
@@ -657,8 +698,6 @@ body, .app-shell, .panel, .bubble.recv, .msg-input, .chat-header, .composer-wrap
 }
 .bubble.recv .voice-duration { color: var(--text-soft); }
 
-/* ===== index.css ke END mein paste karo ===== */
-
 /* Pinned message bar */
 .pin-bar {
   display: flex; align-items: center; gap: 10px;
@@ -686,9 +725,9 @@ body, .app-shell, .panel, .bubble.recv, .msg-input, .chat-header, .composer-wrap
 }
 .blocked-bar button {
   border: none; cursor: pointer; padding: 6px 14px; border-radius: 8px;
-  background: #7c83d0; color: #fff; font-size: 13px;
+  background: var(--a1); color: #fff; font-size: 13px;
 }
-.block-note { margin: 0; padding: 4px 16px; font-size: 12px; color: #e07a8a; }
+.block-note { margin: 0; padding: 4px 16px; font-size: 12px; color: var(--danger); }
 
 /* Pagination loader */
 .older-loader { text-align: center; font-size: 12px; opacity: .6; padding: 6px 0; }
