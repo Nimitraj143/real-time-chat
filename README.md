@@ -1,210 +1,227 @@
-# 💬 Real-Time Chat Application
+# Real-Time Chat
 
-A full-stack real-time chat application built with the **MERN Stack** and **Socket.io**, with secure JWT authentication, an in-app **AI Assistant powered by Google Gemini**, and production-level hardening (rate limiting, crash protection, database indexing).
+A full-stack chat app with real-time messaging, file and voice sharing, and a built-in AI assistant. Built with React, Node.js, MongoDB and Socket.io.
 
-🌐 **Live Demo:** [real-time-chat-1-ktb4.onrender.com](https://real-time-chat-1-ktb4.onrender.com)
+**Live demo:** https://real-time-chat-1-ktb4.onrender.com/
 
-> The backend runs on Render's free plan, so the first request after inactivity can take around 50 seconds while the server wakes up.
+The backend runs on Render's free plan, so the first request after a quiet period can take around 50 seconds while it wakes up.
 
----
+![Conversation view with text, a shared file and an image](docs/screenshots/conversation.png)
 
-## 🚀 Features
+![Login page](docs/screenshots/login.png)
 
-### Messaging
-- ⚡ **Real-Time Messaging**: instant delivery with Socket.io rooms (only conversation members receive a message)
-- 💾 **Message History**: persistent chat history stored in MongoDB
-- 📜 **Pagination**: loads the latest 30 messages, older ones load as you scroll up
-- 📎 **File Upload**: share files up to 25 MB (multer)
-- 📌 **Pin Message**: one pinned message per conversation, a new pin replaces the old one
-- 🚫 **Block / Unblock**: blocked users can't message you, and the blocked person is never told they were blocked
-- 🟢 **Online Status**: see who is online in real time
-- 📱 **Responsive Design** with Dark / Light theme
+## Features
 
-### 🤖 AI Assistant (Gemini)
-- ✨ **AI Chat**: click the ✨ icon in the sidebar to chat with an AI assistant. Follow-up questions work because earlier messages are sent along with each request
-- 💡 **Explain**: open the `...` menu on any text message and tap **Explain** to get a simple explanation in a card below the chat
-- 🔒 The Gemini API key stays on the server and is never exposed to the browser. AI routes require a valid JWT and have their own rate limiter
+**Messaging**
+- Real-time one-to-one chat. Messages go through Socket.io rooms, so only the members of a conversation receive them.
+- Text, images, files (up to 25 MB) and voice notes.
+- Reply to, edit and delete messages. Pin one message per conversation.
+- Block and unblock users. A blocked user is never told they were blocked.
+- Online status, last seen, typing indicators and unread counts.
+- Message history in MongoDB. The latest 30 messages load first and older ones load as you scroll up.
+- Dark and light theme, responsive layout.
 
-### 🔐 Security and Reliability
-- **JWT authentication** for the REST API and for **Socket.io handshakes** (the server identifies users from the verified token, never from client-supplied names, which prevents impersonation)
-- **Login with username or email**
-- **Forgot password with email OTP**: OTPs are bcrypt-hashed, expire in 10 minutes, are invalidated after 5 wrong attempts, and the response is identical whether or not the email exists (prevents user enumeration)
-- **Rate limiting** with `express-rate-limit` on login, register, OTP, upload, AI and general API routes
-- **Crash protection**: every socket handler is wrapped in try/catch, plus global `unhandledRejection` and `uncaughtException` handlers
-- **MongoDB compound index** on `{ conversationId, createdAt }` for fast pagination
-- **React Error Boundary** shows a fallback UI with a reload button instead of a white screen
+**AI assistant (Gemini)**
+- A chat panel for general questions. Earlier messages are sent with each request, so follow-up questions work.
+- An Explain option on any text message. It uses the previous 12 messages of the conversation as context and returns a short explanation.
 
----
+**Accounts**
+- Register and log in with a username or email.
+- Password reset with a one-time code sent by email.
 
-## 🛠️ Tech Stack
+## How it works
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React (Vite), Socket.io-client |
-| Backend | Node.js, Express.js, Socket.io |
-| Database | MongoDB Atlas (Mongoose) |
+### Overall flow
+
+```mermaid
+flowchart LR
+    A[Register or log in] --> B[Server returns a JWT]
+    B --> C[Browser opens a Socket.io connection with the token]
+    C --> D[Search for a user and open a conversation]
+    D --> E[Send text, image, file or voice note]
+    E --> F[Recipient gets it instantly]
+    D --> G[Ask the AI assistant]
+```
+
+### What happens when you send a message
+
+```mermaid
+sequenceDiagram
+    participant S as Sender (React)
+    participant API as Server (Express + Socket.io)
+    participant DB as MongoDB
+    participant R as Recipient (React)
+
+    S->>API: send_message (token verified at connection)
+    API->>API: Check membership, length limit and block status
+    API->>DB: Save the message, update last message and unread count
+    API-->>S: receive_message (conversation room)
+    API-->>R: receive_message (conversation room)
+    R->>API: markAsSeen
+    API-->>S: messagesSeen
+```
+
+Files and images take one extra step first. The client uploads the file to `POST /api/upload` (rate limited, 25 MB limit), gets back a URL, and then sends a normal message that carries that URL.
+
+### What happens when you use the AI
+
+**AI chat** (`POST /api/ai/chat`): the client sends the conversation so far, up to 20 messages, and the server forwards it to Gemini with a system prompt and returns the answer. The request needs a valid JWT and goes through its own rate limiter.
+
+**Explain** (`POST /api/ai/explain`) does more work on the server:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as Server
+    participant DB as MongoDB
+    participant G as Gemini
+
+    C->>API: Explain this message (JWT)
+    API->>API: Verify token, apply AI rate limit
+    API->>DB: Check the user is in the conversation, load the message
+    API->>DB: Load the previous 12 text messages as context
+    API->>G: Ask the main model to explain it
+    G-->>API: Error 429, 500 or 503
+    API->>G: Retry, then switch to the fallback model
+    G-->>API: Explanation
+    API-->>C: Explanation
+```
+
+The Gemini key stays on the server and is never sent to the browser.
+
+### Password reset
+
+1. You enter your email on the forgot-password screen.
+2. The server emails a one-time code through the Brevo API. The code is stored hashed with bcrypt.
+3. The code expires after 10 minutes and stops working after 5 wrong attempts.
+4. The response is the same whether or not the email has an account, so it can't be used to find out who is registered.
+
+## Security and reliability
+
+- JWT authentication on the REST API and on the Socket.io handshake. The server reads the username from the verified token and never trusts a name sent by the client, so users can't impersonate each other.
+- Rate limits on login, register, password reset, upload, AI and general API routes.
+- Every socket event handler is wrapped in try/catch, and global handlers catch unhandled errors so one bad event can't crash the server.
+- A compound index on `{ conversationId, createdAt }` keeps pagination fast.
+- A React error boundary shows a fallback screen with a reload button instead of a blank page.
+
+## Tech stack
+
+| Area | Technology |
+|------|------------|
+| Frontend | React, Vite, Socket.io client |
+| Backend | Node.js, Express, Socket.io |
+| Database | MongoDB with Mongoose |
 | Auth | JWT, bcrypt |
 | AI | Google Gemini (`@google/genai`) |
-| Email (OTP) | Brevo API |
+| Email | Brevo API |
 | Uploads | multer |
-| Hosting | Render (server and client as separate services) |
+| Containers | Docker and Docker Compose |
+| Hosting | Render (client and server as separate services) |
 
----
-
-## 📁 Project Structure
+## Project structure
 
 ```
 real-time-chat/
-├── client/                    # React (Vite) frontend
-│   └── src/
-│       ├── components/
-│       │   ├── Sidebar.jsx        # Navigation + ✨ AI icon
-│       │   ├── Chat.jsx           # Chat window + message menu (Explain)
-│       │   ├── AIChat.jsx         # AI Assistant chat
-│       │   ├── AIAssistant.jsx    # Explain card
-│       │   └── ErrorBoundary.jsx
-│       ├── pages/
-│       │   └── ChatPage.jsx
-│       ├── socket.js              # connectSocket(token)
-│       └── main.jsx
-├── server/                    # Node.js + Express backend
-│   ├── models/                # Mongoose models (User, Message, ...)
-│   ├── routes/
-│   │   ├── auth.js            # Login, register, OTP, rate limiters
-│   │   └── ai.js              # POST /api/ai/chat (Gemini)
-│   └── index.js               # Express + Socket.io + JWT socket middleware
-└── .gitignore
+  client/                 React app
+    src/
+      components/         Sidebar, Chat, AIChat, AIAssistant, ErrorBoundary
+      pages/              LoginPage, ChatPage
+      config.js           API URL (reads VITE_API_URL)
+      socket.js           Socket connection with token
+  server/                 Express and Socket.io backend
+    models/               User, Message, Conversation
+    routes/               auth, users, conversations, ai
+    middleware/auth.js    JWT check
+    index.js              Server entry and socket events
+  docker-compose.yml      MongoDB, server and client
 ```
 
----
+## Run it locally
 
-## ⚙️ Getting Started
+You need Node.js 18 or higher, a MongoDB database (local or Atlas) and a Gemini API key from [Google AI Studio](https://aistudio.google.com/).
 
-### Prerequisites
-- Node.js v18 or higher
-- MongoDB (local or Atlas)
-- A [Google AI Studio](https://aistudio.google.com/) API key for the AI features
-- npm
+```bash
+git clone https://github.com/Nimitraj143/real-time-chat.git
+cd real-time-chat
+```
 
-### Installation
+**Server**
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Nimitraj143/real-time-chat.git
-   cd real-time-chat
-   ```
-
-2. **Set up the server**
-   ```bash
-   cd server
-   npm install
-   ```
-
-   Create a `.env` file in `server/`:
-   ```env
-   PORT=5000
-   MONGO_URI=your_mongodb_connection_string
-   JWT_SECRET=your_jwt_secret_key
-   GEMINI_API_KEY=your_gemini_api_key
-   # Optional: override the default Gemini model
-   GEMINI_MODEL=
-   # Needed for the forgot-password OTP email
-   BREVO_API_KEY=your_brevo_api_key
-   ```
-
-3. **Set up the client**
-   ```bash
-   cd ../client
-   npm install
-   ```
-
-   The client reads the backend URL from a `const API = "..."` line at the top of `src/pages/ChatPage.jsx`, `src/components/Chat.jsx` and `src/components/Sidebar.jsx`. For local development set it to:
-   ```js
-   const API = "http://localhost:5000";
-   ```
-
----
-
-## ▶️ Running the App
-
-Open two terminals.
-
-**Terminal 1: backend**
 ```bash
 cd server
+npm install
+```
+
+Create `server/.env`:
+
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=any_long_random_string
+GEMINI_API_KEY=your_gemini_api_key
+BREVO_API_KEY=your_brevo_api_key
+```
+
+```bash
 npm run dev
 ```
 
-**Terminal 2: frontend**
+**Client** (in a second terminal)
+
 ```bash
 cd client
+npm install
+```
+
+Create `client/.env`:
+
+```env
+VITE_API_URL=http://localhost:5000
+```
+
+```bash
 npm run dev
 ```
 
-Then open **http://localhost:5173** in your browser.
+Open http://localhost:5173.
 
----
+### Environment variables
 
-## ☁️ Deployment (Render)
+| Variable | Where | Purpose |
+|----------|-------|---------|
+| `MONGO_URI` | server | MongoDB connection string |
+| `JWT_SECRET` | server | Secret used to sign tokens |
+| `GEMINI_API_KEY` | server | Key for the AI assistant |
+| `GEMINI_MODEL` | server, optional | Main Gemini model |
+| `GEMINI_FALLBACK_MODEL` | server, optional | Model used when the main one is busy |
+| `BREVO_API_KEY` | server | Sends the password reset email |
+| `PORT` | server, optional | Defaults to 5000 |
+| `VITE_API_URL` | client | Backend URL, baked in at build time |
 
-The server and the client are deployed as **two separate Render services**.
+### Run with Docker
 
-1. In all three client files, set `API` back to your live server URL (for example `https://real-time-chat-vt6f.onrender.com`).
-2. On the **server** service, open the **Environment** tab and add `MONGO_URI`, `JWT_SECRET`, `GEMINI_API_KEY` (and `BREVO_API_KEY`). `.env` files are not pushed to GitHub, so Render needs them separately.
-3. Commit **and push** your code:
-   ```bash
-   git add .
-   git commit -m "Your message"
-   git push
-   ```
-4. Deploy both services (**Manual Deploy → Deploy latest commit**) if auto-deploy is off, and check that the deploy's source commit matches your latest push.
-5. Hard refresh the live site with `Ctrl + Shift + R` to avoid a stale cached client.
+Create `server/.env` as above, then from the project root:
 
-The server uses `app.set("trust proxy", 1)` so rate limiting sees each user's real IP behind Render's proxy.
+```bash
+docker compose up --build
+```
 
----
+The app is at http://localhost:3000 and the API at http://localhost:5000. MongoDB runs in its own container and the compose file points the server at it.
 
-## 🧯 Troubleshooting
+## Deploying on Render
 
-| Problem | Likely cause | Fix |
-|---------|--------------|-----|
-| ✨ icon missing on the live site | Code committed but not pushed, or client not redeployed | `git push`, then redeploy the client service |
-| AI chat returns 500 | Client points to a server without the AI code or key | Check the `API` URL and `GEMINI_API_KEY`, then look for `ask error:` in the server logs |
-| "Too many AI requests" | AI rate limit reached | Wait a minute and try again |
-| "Invalid or expired token" | Old or invalid JWT | Log out and log in again |
-| First request is very slow | Render free plan was asleep | Wait about 50 seconds |
+The client and server are two separate services.
 
----
+1. Server: add `MONGO_URI`, `JWT_SECRET`, `GEMINI_API_KEY` and `BREVO_API_KEY` in the Environment tab.
+2. Client: set `VITE_API_URL` to the server's URL and redeploy. Vite reads it at build time, so a restart is not enough.
+3. If the site looks stale after a deploy, hard refresh with Ctrl + Shift + R.
 
-## 🗺️ Roadmap
+The server sets `trust proxy` so rate limiting sees each user's real IP behind Render's proxy.
 
-- [ ] Refresh tokens with short-lived access tokens (httpOnly cookie)
-- [ ] Redis adapter for horizontal Socket.io scaling
-- [ ] Cloud file storage (Cloudinary / S3), since Render's disk resets on every deploy
-- [ ] Streaming AI responses
-- [ ] Save AI chat history in MongoDB
-- [ ] Per-user AI quota and input length limit
-- [ ] Move the API URL into an environment variable (`VITE_API_URL`)
-- [ ] Unit tests with Jest
+## Known limits and next steps
 
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Feel free to open an issue or submit a pull request.
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m 'Add some feature'`
-4. Push to the branch: `git push origin feature/your-feature`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is open source and available under the MIT License.
-
----
-
-Made with ❤️ by [Nimitraj143](https://github.com/Nimitraj143)
+- Uploaded files are stored on the server's disk, which Render resets on every deploy. Cloud storage such as Cloudinary or S3 is the fix.
+- Tokens are long-lived. Short-lived access tokens with refresh tokens in an httpOnly cookie would be safer.
+- Socket.io runs on a single instance. Scaling out needs a Redis adapter.
+- AI replies are not streamed and AI chat history is not saved.
+- There are no automated tests yet.
