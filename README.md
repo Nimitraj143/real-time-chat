@@ -6,9 +6,9 @@ A full-stack chat app with real-time messaging, file and voice sharing, and a bu
 
 The backend runs on Render's free plan, so the first request after a quiet period can take around 50 seconds while it wakes up.
 
-![Conversation view with text, a shared file and an image](docs/screenshots/conversation.png)
+![Conversation view with text, a shared file and an image](conversation.png)
 
-![Login page](docs/screenshots/login.png)
+![Login page](login.png)
 
 ## Features
 
